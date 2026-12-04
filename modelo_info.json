@@ -1,0 +1,31 @@
+{
+  "umbral": 0.138,
+  "descriptores": [
+    "color",
+    "paleta",
+    "textura",
+    "forma",
+    "marcas",
+    "silueta",
+    "patron",
+    "claras",
+    "cnn"
+  ],
+  "coeficientes": {
+    "color": 0.679,
+    "paleta": 1.082,
+    "textura": -0.226,
+    "forma": -0.438,
+    "marcas": 0.519,
+    "silueta": 0.21,
+    "patron": 0.614,
+    "claras": 0.223,
+    "cnn": 2.478
+  },
+  "delta": 0.15,
+  "piso": 0.792,
+  "datos_firma": "726b9d145bf51230d27263196aefbcc4087c47af21e4e46736a48b5f3078bbb3",
+  "pares_entrenamiento": 92,
+  "pares_iguales": 11,
+  "pares_distintos": 81
+}

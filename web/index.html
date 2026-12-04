@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7ebe7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141b1e" media="(prefers-color-scheme: dark)">
+<title>PetRadar: mascotas perdidas y avistamientos</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+/* PetRadar: afiches de "se busca" pegados en un poste.
+   Un acento (amarillo afiche), fondo de concreto, todo lo demás tranquilo.
+   Diseño tomado de diseno_referencia/estilos.css; va en línea porque webapp.py
+   sirve solo web/index.html (no hay ruta de archivos estáticos). */
+:root{
+  --concreto:#e7ebe7; --papel:#ffffff; --asfalto:#1f2b30; --gris:#5f6f75; --linea:#cfd6d2;
+  --senal:#f2c230; --senal-tinta:#1f2b30; --encuentro:#2b7a57; --encuentro-suave:#dcefe5;
+  --alerta:#b3412c; --alerta-suave:#f8e3dd; --aviso-suave:#fbf1d0;
+  --sombra:0 1px 0 rgba(31,43,48,.08),0 8px 24px -12px rgba(31,43,48,.35);
+  --display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;
+  --texto:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --concreto:#141b1e; --papel:#1e272b; --asfalto:#e6ebe8; --gris:#a3b0b4; --linea:#33403f;
+    --encuentro:#5cc394; --encuentro-suave:#1d3a2e; --alerta:#f08a73; --alerta-suave:#3a2420;
+    --aviso-suave:#3a321a;
+    --sombra:0 1px 0 rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden],.oculto{display:none!important}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--concreto);color:var(--asfalto);font:17px/1.55 var(--texto);-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(32px,5vw,56px);font-weight:800}
+h2{font-size:24px;font-weight:700}
+h3{font-size:20px;font-weight:700}
+p{margin:0}
+a{color:inherit}
+.tenue,.mini{color:var(--gris)}
+.mini{font-size:14px}
+.saltar{position:absolute;left:-999px}
+.saltar:focus{left:16px;top:12px;background:var(--senal);color:var(--senal-tinta);padding:8px 12px;z-index:10}
+:focus-visible{outline:3px solid var(--senal);outline-offset:2px}
+
+/* Barra superior */
+.barra{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;
+  justify-content:space-between;gap:16px;padding:14px clamp(16px,4vw,48px);
+  background:color-mix(in srgb,var(--concreto) 88%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--linea)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--concreto)}
+.marca{display:inline-flex;align-items:center;gap:10px;font:800 22px var(--display);background:none;border:0;
+  color:inherit;cursor:pointer;padding:0}
+.nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nav button{font:700 15px var(--texto);color:inherit;background:none;border:0;padding:8px 14px;border-radius:999px;cursor:pointer}
+.nav button:hover{background:var(--papel)}
+.nav button[aria-current="page"]{background:var(--asfalto);color:var(--concreto)}
+.estado-modelo{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--gris);
+  border:1px solid var(--linea);border-radius:999px;padding:5px 12px;background:var(--papel)}
+.estado-modelo .punto{width:8px;height:8px;border-radius:50%;background:var(--senal);flex:none}
+
+main{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 64px;overflow-x:clip}
+
+/* Botones */
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 16px var(--texto);
+  border-radius:10px;padding:11px 18px;cursor:pointer;border:2px solid transparent;text-decoration:none;
+  transition:background .15s,transform .1s}
+.boton:active{transform:translateY(1px)}
+.boton:disabled{opacity:.45;cursor:not-allowed}
+.primario{background:var(--asfalto);color:var(--concreto)}
+.primario:hover:not(:disabled){background:color-mix(in srgb,var(--asfalto) 85%,var(--senal))}
+.secundario{background:transparent;border-color:var(--asfalto);color:var(--asfalto)}
+.secundario:hover{background:var(--papel)}
+.exito{background:var(--encuentro);color:#fff}
+.peligro{background:var(--alerta);color:#fff}
+.enlace{background:none;border:none;padding:8px 4px;text-decoration:underline;text-underline-offset:3px;color:var(--gris)}
+.grande{padding:15px 22px;font-size:17px}
+.ancho{width:100%}
+.fila-botones{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spinner{display:none;width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;
+  border-right-color:transparent;animation:girar .7s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+/* Portada */
+.portada{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(24px,5vw,64px);
+  align-items:center;padding:clamp(32px,6vw,72px) 0 clamp(24px,4vw,48px)}
+.portada h1{max-width:14ch}
+.bajada{font-size:19px;color:var(--gris);max-width:52ch;margin-top:18px}
+.acciones{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+
+/* El poste: tres afiches pegados, lo único con inclinación en todo el sitio */
+.poste{position:relative;min-height:580px}
+.poste::before{content:"";position:absolute;left:50%;top:-40px;bottom:-40px;width:34px;transform:translateX(-50%);
+  background:linear-gradient(90deg,#9aa5a2,#c3cbc8 45%,#8d9895);border-radius:4px;opacity:.55}
+.poste .afiche{position:absolute;width:min(240px,60%)}
+.poste .afiche:nth-child(1){left:2%;top:10px;transform:rotate(-4deg)}
+.poste .afiche:nth-child(2){right:0;top:60px;transform:rotate(3deg)}
+.poste .afiche:nth-child(3){left:24%;top:170px;transform:rotate(-1.5deg);z-index:2}
+.poste .afiche::before{content:"";position:absolute;top:-10px;left:50%;width:70px;height:22px;
+  transform:translateX(-50%) rotate(-3deg);background:rgba(240,236,220,.75);box-shadow:0 1px 2px rgba(0,0,0,.15);z-index:1}
+@media (prefers-reduced-motion: no-preference){
+  .poste .afiche{animation:pegar .5s cubic-bezier(.2,.9,.3,1.2) both}
+  .poste .afiche:nth-child(2){animation-delay:.12s}
+  .poste .afiche:nth-child(3){animation-delay:.24s}
+  @keyframes pegar{from{opacity:0;translate:0 -14px}}
+}
+
+/* Afiche de "se busca" */
+.afiche{background:var(--papel);box-shadow:var(--sombra);border-radius:3px;overflow:hidden;display:flex;
+  flex-direction:column;text-decoration:none;color:var(--asfalto);position:relative}
+.afiche-titulo{background:var(--senal);color:var(--senal-tinta);font:800 26px/1 var(--display);padding:12px 14px 10px}
+.afiche-titulo.visto{background:var(--encuentro);color:#fff}
+.afiche-foto{position:relative;aspect-ratio:4/3;flex:none;overflow:hidden;background:#d9dfdc}
+.afiche-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.afiche-cuerpo{padding:12px 14px 10px;display:grid;gap:2px}
+.afiche-nombre{font:700 22px/1.15 var(--display)}
+.afiche-dato{font-size:15px;color:var(--gris)}
+.afiche-tiras{display:grid;grid-template-columns:repeat(5,1fr);border-top:2px dashed var(--linea);margin-top:auto}
+.afiche-tiras span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--gris);padding:8px 0;
+  text-align:center;border-left:1px dashed var(--linea);white-space:nowrap;overflow:hidden;max-height:92px}
+.afiche-tiras span:first-child{border-left:none}
+
+.seccion{padding-top:24px}
+.seccion-cabeza{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.seccion-cabeza h2{font-size:34px}
+.grilla-afiches{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px}
+.vacio{padding:28px;background:var(--papel);border-radius:12px;text-align:center;color:var(--gris);grid-column:1/-1}
+
+/* Flujos */
+.encabezado-flujo{padding:36px 0 22px;display:grid;gap:14px}
+.encabezado-flujo h1{font-size:clamp(30px,4vw,44px)}
+.pasos{list-style:none;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap;counter-reset:paso}
+.pasos li{counter-increment:paso;display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;
+  border-radius:999px;background:var(--papel);color:var(--gris);font-weight:700;font-size:15px}
+.pasos li::before{content:counter(paso);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+  background:var(--concreto);font-size:14px}
+.pasos li.activo{color:var(--asfalto)}
+.pasos li.activo::before{background:var(--senal);color:var(--senal-tinta)}
+.pasos li.hecho::before{content:"✓";background:var(--encuentro);color:#fff}
+
+.panel{background:var(--papel);border-radius:14px;box-shadow:var(--sombra);padding:clamp(18px,3vw,28px);margin-bottom:18px}
+.paso-foto{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(18px,3vw,32px)}
+.soltar{display:grid;place-items:center;min-height:340px;border:2px dashed var(--linea);border-radius:12px;cursor:pointer;
+  text-align:center;padding:16px;background:var(--concreto);overflow:hidden}
+.soltar.drag{border-color:var(--asfalto)}
+.soltar.invalido{border-color:var(--alerta)}
+.soltar .placeholder{display:grid;gap:6px;max-width:32ch;color:var(--gris)}
+.soltar .placeholder strong{font:700 20px var(--display);color:var(--asfalto)}
+.soltar img{max-height:420px;width:auto;object-fit:contain;border-radius:6px;display:none}
+.zona-foto{display:grid;gap:12px;align-content:start}
+/* Recorte manual: rectángulo dibujado sobre la vista previa */
+.recorte{position:relative;display:none;line-height:0;touch-action:none;cursor:crosshair;user-select:none;max-width:100%}
+.recorte.activo{display:inline-block}
+.recorte img{display:block!important;max-width:100%;-webkit-user-drag:none;pointer-events:none}
+.seleccion{position:absolute;display:none;border:2px dashed var(--senal);border-radius:2px;pointer-events:none;
+  box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+.herramientas-recorte{display:none;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.herramientas-recorte.activo{display:flex}
+.miniaturas{display:flex;gap:8px;flex-wrap:wrap}
+.miniaturas button{position:relative;width:64px;height:64px;padding:0;border:2px solid transparent;border-radius:8px;
+  overflow:hidden;cursor:pointer;background:var(--concreto)}
+.miniaturas button[aria-pressed=true]{border-color:var(--senal)}
+.miniaturas img{width:100%;height:100%;object-fit:cover;display:block}
+.miniaturas .tijera{position:absolute;right:2px;bottom:2px;background:var(--senal);color:var(--senal-tinta);
+  font-size:11px;font-weight:800;border-radius:4px;padding:1px 4px}
+.zona-opciones{display:grid;gap:16px;align-content:start}
+.nota{font-size:15px;color:var(--gris)}
+.check{display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:700;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--asfalto)}
+
+/* Formularios */
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+.campo{display:grid;gap:6px;font-weight:700;font-size:15px}
+.campo .opcional{font-weight:400;color:var(--gris)}
+.req{color:var(--alerta)}
+.completo{grid-column:1/-1}
+input:not([type=radio]):not([type=file]):not([type=checkbox]):not([type=range]),select{
+  font:400 17px var(--texto);padding:11px 12px;border-radius:8px;border:2px solid var(--linea);
+  background:var(--papel);color:var(--asfalto);width:100%;min-width:0}
+input:focus,select:focus{border-color:var(--asfalto);outline:none}
+input.invalid,select.invalid{border-color:var(--alerta)}
+input::placeholder{color:var(--gris);opacity:.8}
+input[type=range]{width:100%;accent-color:var(--asfalto)}
+.umbral-cabeza{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:15px}
+.umbral-cabeza strong{font:800 20px var(--display)}
+
+/* Estado y resultados */
+.estado{font-size:18px;max-width:70ch;padding:14px 16px;border-radius:10px;background:var(--papel);
+  border-left:6px solid var(--linea);margin:0 0 18px}
+.estado.ok{border-left-color:var(--encuentro)}
+.estado.warn{border-left-color:var(--senal)}
+.estado.err{border-left-color:var(--alerta)}
+.resultado{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+.analisis{display:grid;gap:12px;position:sticky;top:calc(84px + env(safe-area-inset-top,0px))}
+.marco{margin:0;background:var(--concreto);border-radius:10px;overflow:hidden}
+.marco img{width:100%;max-height:360px;object-fit:contain}
+.pie{font-size:14px}
+.candidatos{display:grid;gap:14px;align-content:start}
+.nota-escala{font-size:15px;max-width:70ch}
+.lista-candidatos{display:grid;gap:14px}
+.candidato{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:stretch;text-align:left;
+  background:var(--papel);border:2px solid transparent;border-radius:12px;box-shadow:var(--sombra);padding:12px;
+  cursor:pointer;font:inherit;color:inherit;width:100%}
+.candidato:hover{border-color:var(--asfalto)}
+.candidato.sel{border-color:var(--senal);box-shadow:0 0 0 3px color-mix(in srgb,var(--senal) 40%,transparent)}
+.candidato.baja{border-style:dashed;border-color:var(--linea)}
+.candidato.baja.sel{border-style:solid;border-color:var(--senal)}
+.candidato-foto{position:relative;aspect-ratio:1;align-self:start;border-radius:8px;overflow:hidden;background:var(--concreto)}
+.candidato-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.candidato-info{display:grid;gap:6px;align-content:start;min-width:0}
+.candidato-cabeza{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.candidato-nombre{font:700 22px var(--display)}
+.insignia{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.insignia.alto{background:var(--encuentro-suave);color:var(--encuentro)}
+.insignia.bajo{background:var(--concreto);color:var(--gris)}
+.medidor{position:relative;display:block;width:100%;height:10px;border-radius:5px;background:var(--concreto);margin-top:6px}
+.medidor-relleno{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--asfalto)}
+.medidor.alto .medidor-relleno{background:var(--encuentro)}
+.medidor-umbral{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--alerta)}
+.medidor-texto{display:block;font-size:14px;color:var(--gris);margin-top:2px}
+.candidato-cta{font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:3px;margin-top:4px}
+.aviso-baja{padding:10px 12px;border-radius:8px;background:var(--aviso-suave);font-size:15px;font-weight:700}
+.registro{display:grid;gap:14px;border-left:6px solid var(--senal)}
+
+/* Tablas y desplegables */
+details{margin-top:18px;background:var(--papel);border-radius:14px;box-shadow:var(--sombra);padding:14px 18px}
+summary{cursor:pointer;font:700 18px var(--display)}
+.scroll{overflow:auto;max-height:340px;border:1px solid var(--linea);border-radius:10px;margin-top:12px;background:var(--papel)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea);white-space:nowrap}
+th{color:var(--gris);background:var(--papel);position:sticky;top:0;font-weight:700}
+
+/* Publicación confirmada */
+.confirmacion{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center;border-left:6px solid var(--encuentro);margin-top:18px}
+.confirmacion ul{padding-left:18px;margin:10px 0 0;color:var(--gris)}
+.confirmacion .codigo{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--encuentro-suave);
+  color:var(--encuentro);border-radius:8px;padding:4px 10px;font-weight:700}
+.confirmacion img{width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:var(--concreto)}
+.sello{display:inline-block;background:var(--encuentro-suave);color:var(--encuentro);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+
+/* Catálogo */
+.filtros{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:18px}
+.metricas{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.metrica{background:var(--papel);border-radius:12px;box-shadow:var(--sombra);padding:14px 16px;display:grid;gap:2px}
+.metrica span{font-size:13px;color:var(--gris);font-weight:700}
+.metrica strong{font:800 28px/1.1 var(--display)}
+.metrica small{color:var(--gris);font-size:13px}
+.modelo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-left:6px solid var(--senal)}
+.modelo strong{font:700 18px var(--display)}
+.dup-panel{border-left:6px solid var(--alerta)}
+.dup-cabeza{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dup-cabeza strong{font:700 18px var(--display)}
+.dup-grupo{border-top:1px dashed var(--linea);padding-top:12px;margin-top:12px}
+.dup-items{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.dup-item{width:140px;border-radius:8px;overflow:hidden;background:var(--concreto)}
+.dup-item img{width:100%;height:96px;object-fit:cover}
+.dup-item .info{padding:8px;font-size:13px;line-height:1.4}
+.borrar{border:0;background:var(--alerta-suave);color:var(--alerta);border-radius:6px;padding:6px 8px;
+  font:700 13px var(--texto);cursor:pointer;margin-top:6px;width:100%}
+.borrar:hover{background:var(--alerta);color:#fff}
+.afiche .borrar{width:auto;margin:0 14px 12px}
+.dos-columnas{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:18px}
+.dos-columnas .grilla-afiches{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.dos-columnas .afiche-titulo{font-size:20px}
+.dos-columnas .afiche-nombre{font-size:19px}
+.subtitulo{margin:24px 0 10px}
+
+/* Modal y avisos */
+.modal{position:fixed;inset:0;background:rgba(20,27,30,.6);display:grid;place-items:center;z-index:30;padding:20px}
+.modal-caja{background:var(--papel);color:var(--asfalto);border-radius:16px;padding:22px;max-width:420px;width:100%;
+  display:grid;gap:12px;box-shadow:var(--sombra)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  z-index:20;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:90vw}
+.toast div{background:var(--asfalto);color:var(--concreto);padding:12px 18px;border-radius:10px;font-weight:700;
+  animation:entrar .25s ease}
+.toast div.err{background:var(--alerta);color:#fff}
+.toast div.ok{background:var(--encuentro);color:#fff}
+@keyframes entrar{from{opacity:0;translate:0 8px}}
+
+.pie-pagina{max-width:1180px;margin:0 auto;padding:24px clamp(16px,4vw,48px) 40px;color:var(--gris);font-size:14px;border-top:1px solid var(--linea)}
+
+/* Responsivo */
+@media (max-width:900px){
+  .portada,.paso-foto,.resultado,.confirmacion,.dos-columnas{grid-template-columns:1fr}
+  .poste{min-height:360px;max-width:460px;width:100%;margin:0 auto}
+  .analisis{position:static}
+  .metricas{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .barra{flex-wrap:wrap}
+  .estado-modelo{display:none}
+  .campos,.filtros{grid-template-columns:1fr}
+  .candidato{grid-template-columns:96px minmax(0,1fr)}
+  .soltar{min-height:240px}
+  .poste{display:none} /* en el celular, los afiches ya están en la grilla de abajo */
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<header class="barra">
+  <button class="marca" type="button" data-tab="inicio" aria-label="PetRadar, inicio">
+    <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true">
+      <circle cx="17" cy="17" r="15" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <circle cx="17" cy="17" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".55"/>
+      <path d="M17 17 L28.5 9.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="23.4" cy="12.8" r="3" fill="var(--senal)"/>
+    </svg>
+    PetRadar
+  </button>
+  <nav class="nav" aria-label="Principal">
+    <button type="button" data-tab="buscar">Vi un animal</button>
+    <button type="button" data-tab="perdida">Perdí a mi mascota</button>
+    <button type="button" data-tab="catalogo">Catálogo</button>
+    <span class="estado-modelo" id="badge"><span class="punto"></span><span>cargando…</span></span>
+  </nav>
+</header>
+
+<main id="contenido">
+
+  <!-- ================= INICIO ================= -->
+  <section id="tab-inicio">
+    <div class="portada">
+      <div>
+        <h1>¿Viste un perro o gato que parece perdido?</h1>
+        <p class="bajada">Sube su foto. La comparamos con las mascotas que sus familias están buscando
+          y, si alguna se parece, dejas el lugar y la hora donde lo viste.</p>
+        <div class="acciones">
+          <button class="boton primario grande" type="button" onclick="irA('buscar')">Subir foto de un animal</button>
+          <button class="boton secundario grande" type="button" onclick="irA('perdida')">Publicar mi mascota perdida</button>
+        </div>
+      </div>
+      <div class="poste" id="poste" aria-hidden="true"></div>
+    </div>
+    <div class="seccion">
+      <div class="seccion-cabeza">
+        <h2>Se buscan</h2>
+        <p id="resumenInicio" class="tenue"></p>
+      </div>
+      <div class="grilla-afiches" id="grillaInicio"></div>
+    </div>
+  </section>
+
+  <!-- ================= BUSCAR ================= -->
+  <section class="oculto" id="tab-buscar">
+    <div class="encabezado-flujo">
+      <h1>Vi un animal en la calle</h1>
+      <ol class="pasos" id="pasosVi">
+        <li class="activo">Foto</li>
+        <li>Coincidencias</li>
+        <li>Dónde lo viste</li>
+      </ol>
+    </div>
+
+    <div class="panel paso-foto">
+      <div class="zona-foto">
+        <div class="soltar" id="drop" tabindex="0" role="button" aria-label="Elegir fotos del animal"
+             onclick="document.getElementById('foto').click()">
+          <div class="placeholder" id="phBuscar">
+            <strong>Elige o arrastra fotos</strong>
+            <span>JPG o PNG, hasta 4 fotos de un solo animal. Funciona mejor con buena luz.</span>
+          </div>
+          <img id="preview" alt="Foto seleccionada">
+        </div>
+        <input type="file" id="foto" accept="image/*" multiple hidden>
+        <div class="herramientas-recorte" id="herr_foto">
+          <span class="mini"><strong>Recorte manual:</strong> arrastra sobre la foto para marcar dónde está el animal.</span>
+          <button class="enlace" type="button" id="quitar_foto">Quitar recorte</button>
+          <button class="enlace" type="button" onclick="document.getElementById('foto').click()">Cambiar fotos</button>
+        </div>
+        <div class="miniaturas" id="mini_foto"></div>
+        <p class="mini" id="conteoBuscar"></p>
+        <p class="nota">Si tienes más de una foto del mismo animal, súbelas: se compara la mejor vista contra el catálogo.</p>
+        <label class="check"><input type="checkbox" id="sinFondo"> La foto ya está recortada al animal (omite GrabCut)</label>
+        <p class="nota">Si el fondo tiene muchas cosas (paredes, autos u otros animales), marca el animal con un rectángulo. Si además marcas esta casilla, se usa exactamente tu recorte sin separar el fondo.</p>
+      </div>
+      <div class="zona-opciones">
+        <label class="campo">Es un
+          <select id="especie"><option value="perro">Perro</option><option value="gato">Gato</option></select>
+        </label>
+        <label class="campo">Seña particular <span class="opcional">(opcional)</span>
+          <input id="senia" placeholder="Collar rojo, patas blancas">
+        </label>
+        <div class="campos">
+          <label class="campo">Comuna <span class="opcional">(opcional)</span><input id="comuna" placeholder="Ñuñoa"></label>
+          <label class="campo">Fecha del avistamiento<input id="fecha" placeholder="AAAA-MM-DD HH:MM"></label>
+        </div>
+        <div>
+          <div class="umbral-cabeza"><span>Parecido mínimo</span><strong id="umbralTxt">0.57</strong></div>
+          <input type="range" id="umbral" min="0" max="1" step="0.01" value="0.57" aria-label="Parecido mínimo">
+          <p class="nota">Más bajo muestra más candidatas; más alto es más estricto. Con el valor recomendado, el modelo puede aceptar a la primera si aventaja claramente a la segunda.</p>
+        </div>
+        <button class="boton primario grande ancho" id="btnBuscar" type="button"><span>Buscar coincidencias</span><span class="spinner" id="spin"></span></button>
+      </div>
+    </div>
+
+    <p class="estado oculto" id="estadoBuscar" role="status"></p>
+    <div class="oculto" id="resultadoBuscar">
+      <div class="resultado">
+        <aside class="panel analisis">
+          <h2>Tu foto</h2>
+          <figure class="marco"><img id="visual" alt="Tu foto con el animal marcado por el algoritmo"></figure>
+          <p class="tenue pie">Así quedó la foto después de separar al animal del fondo. Es lo que comparó el modelo.</p>
+        </aside>
+        <div class="candidatos">
+          <h2>Mascotas perdidas más parecidas</h2>
+          <p class="tenue nota-escala" id="notaEscala">El parecido es una pista, no una certeza: fíjate en cuál queda primero y compara las fotos.</p>
+          <div class="lista-candidatos" id="galeria"></div>
+          <div class="panel registro oculto" id="detalle">
+            <h2>¿Dónde y cuándo lo viste?</h2>
+            <div class="campos">
+              <label class="campo">Comuna<input id="comunaAv" placeholder="Ñuñoa"></label>
+              <label class="campo">Fecha y hora<input id="fechaAv" placeholder="AAAA-MM-DD HH:MM"></label>
+              <label class="campo completo">Lugar o referencia<input id="lugarAv" placeholder="Plaza Ñuñoa, esquina Irarrázaval"></label>
+            </div>
+            <p class="aviso-baja oculto" id="alertaBaja">Coincidencia de baja confianza: compara bien las fotos antes de avisar a la familia.</p>
+            <div class="fila-botones"><button class="boton exito" id="btnRegistrar" type="button">Avisar a la familia</button></div>
+            <p class="mini" id="msgRegistro" role="status"></p>
+          </div>
+        </div>
+      </div>
+      <details open><summary>Desglose de las 3 más parecidas</summary>
+        <div class="scroll"><table id="tablaDesglose"></table></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= PERDIDA ================= -->
+  <section class="oculto" id="tab-perdida">
+    <div class="encabezado-flujo">
+      <h1>Publicar mi mascota perdida</h1>
+      <p class="bajada">Sube de 1 a 4 fotos distintas: de frente, de lado, en otro lugar. Con más fotos es más fácil reconocerla.</p>
+    </div>
+    <div class="panel paso-foto">
+      <div class="zona-foto">
+        <div class="soltar" id="dropP" tabindex="0" role="button" aria-label="Elegir fotos de tu mascota"
+             onclick="document.getElementById('fotoP').click()">
+          <div class="placeholder" id="phPerdida">
+            <strong>Sube una o varias fotos <span class="req">*</span></strong>
+            <span>Hasta 4 fotos: la principal y otros ángulos o fondos.</span>
+          </div>
+          <img id="previewP" alt="Foto seleccionada">
+        </div>
+        <input type="file" id="fotoP" accept="image/*" multiple hidden>
+        <div class="herramientas-recorte" id="herr_fotoP">
+          <span class="mini"><strong>Recorte manual:</strong> arrastra sobre la foto para marcar dónde está el animal.</span>
+          <button class="enlace" type="button" id="quitar_fotoP">Quitar recorte</button>
+          <button class="enlace" type="button" onclick="document.getElementById('fotoP').click()">Cambiar fotos</button>
+        </div>
+        <div class="miniaturas" id="mini_fotoP"></div>
+        <p class="mini" id="conteoFotos"></p>
+        <label class="check"><input type="checkbox" id="sinFondoP"> La foto ya está recortada al animal</label>
+        <p class="nota">Si no marcas un rectángulo, el algoritmo separa al animal del fondo automáticamente.</p>
+      </div>
+      <div class="zona-opciones">
+        <div class="campos">
+          <label class="campo">Nombre <span class="req">*</span><input id="nombreP" placeholder="Luna"></label>
+          <label class="campo">Es un <span class="req">*</span>
+            <select id="especieP"><option value="perro">Perro</option><option value="gato">Gato</option></select></label>
+          <label class="campo completo">Seña particular <span class="opcional">(opcional, muy útil)</span>
+            <input id="seniaP" placeholder="Patas blancas, collar rojo, ojo derecho azul"></label>
+          <label class="campo">Comuna donde se perdió <span class="req">*</span><input id="comunaP" placeholder="Maipú"></label>
+          <label class="campo">Cuándo se perdió <span class="req">*</span><input id="fechaP" placeholder="AAAA-MM-DD HH:MM"></label>
+          <label class="campo completo">Lugar o referencia <span class="req">*</span><input id="lugarP" placeholder="Templo Votivo, entrada por Av. Pajaritos"></label>
+          <label class="campo completo">Contacto <span class="opcional">(opcional)</span><input id="contactoP" placeholder="Para la demo, usa uno ficticio"></label>
+        </div>
+        <button class="boton primario grande ancho" id="btnPublicar" type="button"><span>Publicar mascota perdida</span><span class="spinner" id="spinP"></span></button>
+        <p class="nota">Los campos con <span class="req">*</span> son obligatorios.</p>
+      </div>
+    </div>
+    <p class="estado oculto" id="estadoPublicar" role="status"></p>
+    <div id="resultadoPublicar"></div>
+  </section>
+
+  <!-- ================= CATALOGO ================= -->
+  <section class="oculto" id="tab-catalogo">
+    <div class="encabezado-flujo">
+      <h1>Catálogo y modelo</h1>
+      <p class="bajada">Mascotas publicadas, avistamientos registrados y estado del modelo de coincidencia.</p>
+    </div>
+    <div class="metricas" id="panelMetricas"><p class="mini">Cargando métricas…</p></div>
+    <div class="panel modelo">
+      <div><strong>Modelo de coincidencia</strong><p class="mini" id="estadoModelo">Consultando…</p></div>
+      <button class="boton secundario" id="btnReentrenar" type="button">Reentrenar con las fotos actuales</button>
+    </div>
+    <div class="panel dup-panel oculto" id="panelDuplicados">
+      <div class="dup-cabeza"><strong>Publicaciones con la misma foto</strong><span class="mini" id="dupResumen"></span></div>
+      <div id="listaDuplicados"></div>
+    </div>
+    <div class="filtros">
+      <input id="filtroQ" placeholder="Buscar por nombre o lugar…" aria-label="Buscar por nombre o lugar">
+      <select id="filtroEspecie" aria-label="Especie"><option value="">Todas las especies</option><option value="perro">Perro</option><option value="gato">Gato</option></select>
+      <input id="filtroComuna" placeholder="Comuna" aria-label="Comuna">
+    </div>
+    <div class="fila-botones">
+      <button class="boton secundario" id="btnCatalogo" type="button">Actualizar catálogo</button>
+      <p id="resumenCatalogo" class="tenue"></p>
+    </div>
+    <div class="dos-columnas">
+      <div><h2 class="subtitulo">Se buscan</h2><div class="grilla-afiches" id="catPerdidos"></div></div>
+      <div><h2 class="subtitulo">Animales vistos</h2><div class="grilla-afiches" id="catVistos"></div></div>
+    </div>
+    <h2 class="subtitulo">Avistamientos vinculados</h2>
+    <div class="scroll"><table id="tablaAv"></table></div>
+  </section>
+</main>
+
+<footer class="pie-pagina">
+  <p>PetRadar, proyecto del Samsung Innovation Campus Chile 2026. El parecido es una pista: la familia confirma si es su mascota.</p>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+<div class="modal oculto" id="modal">
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <h2 id="modalTitulo">¿Eliminar publicación?</h2>
+    <p class="tenue" id="modalMsg"></p>
+    <div class="fila-botones">
+      <button class="boton secundario" id="modalCancel" type="button">Cancelar</button>
+      <button class="boton peligro" id="modalOk" type="button">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let sesion=null, elegido=null, cfg={};
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = x => Math.round(Number(x) * 100);
+
+/* ---------- presentación: afiches y pasos ---------- */
+function afiche(x, {titulo='Se busca', visto=false, nombre, datos=[], borrar=false}={}){
+  const tiras = Array.from({length:5}, () => '<span>PetRadar</span>').join('');
+  return `<div class="afiche">
+    <div class="afiche-titulo${visto?' visto':''}">${esc(titulo)}</div>
+    <div class="afiche-foto"><img src="${esc(x.foto)}" alt="Foto de ${esc(nombre)}" loading="lazy"></div>
+    <div class="afiche-cuerpo"><span class="afiche-nombre">${esc(nombre)}</span>
+      ${datos.filter(Boolean).map(d=>`<span class="afiche-dato">${esc(d)}</span>`).join('')}</div>
+    ${borrar?`<button class="borrar" type="button" data-id="${esc(x.id)}" data-nombre="${esc(nombre)}">Eliminar</button>`:''}
+    <div class="afiche-tiras" aria-hidden="true">${tiras}</div></div>`;
+}
+function pasos(n, todoHecho=false){
+  document.querySelectorAll('#pasosVi li').forEach((li,i)=>{
+    li.classList.toggle('hecho', todoHecho || i < n-1);
+    li.classList.toggle('activo', !todoHecho && i === n-1);
+  });
+}
+
+/* ---------- navegación ---------- */
+const VISTAS=['inicio','buscar','perdida','catalogo'];
+function irA(tab){
+  document.querySelectorAll('.nav button[data-tab]').forEach(b=>
+    b.dataset.tab===tab ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  VISTAS.forEach(t=>$('tab-'+t).classList.toggle('oculto',t!==tab));
+  if(tab==='inicio') cargarInicio();
+  if(tab==='catalogo'){cargarCatalogo();cargarDuplicados();cargarMetricas();}
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>irA(b.dataset.tab));
+
+/* ---------- utilidades ---------- */
+function toast(mensaje,tipo=''){
+  const el=document.createElement('div'); el.className=tipo; el.textContent=mensaje;
+  $('toast').appendChild(el); setTimeout(()=>el.remove(),4200);
+}
+function campo(id,valor){
+  $(id).classList.toggle('invalid',!valor); return Boolean(valor);
+}
+['nombreP','comunaP','fechaP','lugarP','comunaAv','fechaAv','lugarAv'].forEach(id=>
+  $(id).addEventListener('input',()=>$(id).classList.remove('invalid')));
+/* Recortes manuales por foto: {x,y,w,h} en fracciones (0-1) de la imagen, o null. */
+const RECORTES={foto:[],fotoP:[]}, ACTUAL={foto:0,fotoP:0};
+const acotar=v=>Math.min(1,Math.max(0,v));
+function previsualizar(input,img,ph){
+  const zona=img.closest('.soltar'), id=input.id;
+  // La imagen queda dentro de una caja donde se dibuja el rectángulo.
+  const caja=document.createElement('div'); caja.className='recorte';
+  img.replaceWith(caja); caja.appendChild(img);
+  const sel=document.createElement('div'); sel.className='seleccion'; caja.appendChild(sel);
+  const herr=$('herr_'+id), mini=$('mini_'+id);
+  const urls=[];
+
+  const dibujar=r=>{
+    if(!r){sel.style.display='none';return;}
+    Object.assign(sel.style,{display:'block',left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});
+  };
+  const miniaturas=()=>{
+    mini.innerHTML='';
+    if(urls.length<2 && !RECORTES[id][0]) return;
+    urls.slice(0,4).forEach((u,i)=>{
+      const b=document.createElement('button'); b.type='button';
+      b.setAttribute('aria-pressed',i===ACTUAL[id]); b.title=`Foto ${i+1}`;
+      b.innerHTML=`<img src="${u}" alt="Foto ${i+1}">${RECORTES[id][i]?'<span class="tijera">✂</span>':''}`;
+      b.onclick=()=>verFoto(i); mini.appendChild(b);
+    });
+  };
+  const verFoto=i=>{
+    ACTUAL[id]=i; img.src=urls[i]; dibujar(RECORTES[id][i]); miniaturas();
+  };
+  const mostrar=()=>{
+    urls.forEach(u=>URL.revokeObjectURL(u)); urls.length=0;
+    for(const f of input.files) urls.push(URL.createObjectURL(f));
+    RECORTES[id]=[]; ACTUAL[id]=0;
+    const hay=urls.length>0;
+    caja.classList.toggle('activo',hay); herr.classList.toggle('activo',hay);
+    ph.style.display=hay?'none':'';
+    if(hay){zona.classList.remove('invalido'); verFoto(0);} else mini.innerHTML='';
+    const destino={foto:'conteoBuscar',fotoP:'conteoFotos'}[id];
+    if(destino) $(destino).textContent =
+      input.files.length ? `${input.files.length} foto(s) seleccionada(s) · se usan hasta 4` : '';
+  };
+  input.onchange=mostrar;
+  $('quitar_'+id).onclick=()=>{RECORTES[id][ACTUAL[id]]=null; dibujar(null); miniaturas();};
+
+  // Dibujar el rectángulo con mouse, lápiz o dedo.
+  let ini=null;
+  const punto=e=>{const r=img.getBoundingClientRect();
+    return {x:acotar((e.clientX-r.left)/r.width), y:acotar((e.clientY-r.top)/r.height)};};
+  const rect=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)});
+  caja.onclick=e=>e.stopPropagation();   // no abrir el selector de archivos
+  caja.onpointerdown=e=>{e.preventDefault(); e.stopPropagation();
+    caja.setPointerCapture(e.pointerId); ini=punto(e); dibujar(rect(ini,ini));};
+  caja.onpointermove=e=>{if(ini) dibujar(rect(ini,punto(e)));};
+  const soltar=e=>{
+    if(!ini) return;
+    const r=rect(ini,punto(e)); ini=null;
+    // Un toque o un rectángulo diminuto no cuenta como recorte.
+    RECORTES[id][ACTUAL[id]] = (r.w>0.04 && r.h>0.04) ? r : null;
+    dibujar(RECORTES[id][ACTUAL[id]]); miniaturas();
+  };
+  caja.onpointerup=soltar; caja.onpointercancel=()=>{ini=null;dibujar(RECORTES[id][ACTUAL[id]]);};
+
+  zona.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}};
+  zona.ondragover=e=>{e.preventDefault();zona.classList.add('drag')};
+  zona.ondragleave=()=>zona.classList.remove('drag');
+  zona.ondrop=e=>{e.preventDefault();zona.classList.remove('drag');
+    if(e.dataTransfer.files[0]){input.files=e.dataTransfer.files;mostrar()}};
+}
+const recortesDe=id=>JSON.stringify(Array.from({length:Math.min(4,$(id).files.length)},(_,i)=>RECORTES[id][i]||null));
+previsualizar($('foto'),$('preview'),$('phBuscar'));
+previsualizar($('fotoP'),$('previewP'),$('phPerdida'));
+
+/* ---------- configuración ---------- */
+function cargarConfig(){
+  return fetch('/api/config').then(r=>r.json()).then(c=>{
+    cfg=c; $('umbral').value=c.umbral; $('umbralTxt').textContent=c.umbral.toFixed(2);
+    $('fecha').value=c.ahora; $('fechaAv').value=c.ahora; $('fechaP').value=c.ahora;
+    $('badge').lastElementChild.textContent=c.modelo
+      ? `Modelo entrenado · umbral ${c.umbral.toFixed(2)}`
+      : `Pesos calibrados · umbral ${c.umbral.toFixed(2)}`;
+    $('estadoModelo').textContent=c.desactualizado
+      ? 'Hay fotos nuevas: el modelo está desactualizado. Pulsa Reentrenar.'
+      : `Actualizado · ${c.pares} pares de ensayo · ${c.metodo} · umbral ${c.umbral.toFixed(3)}`;
+    $('btnReentrenar').textContent=c.desactualizado?'Reentrenar ahora (hay cambios)':'Reentrenar con las fotos actuales';
+  });
+}
+cargarConfig();
+$('umbral').oninput=()=>$('umbralTxt').textContent=Number($('umbral').value).toFixed(2);
+$('btnReentrenar').onclick=async()=>{
+  $('btnReentrenar').disabled=true; $('btnReentrenar').textContent='Entrenando…';
+  $('estadoModelo').textContent='Entrenando con las fotos de ensayo…';
+  try{
+    const r=await fetch('/api/reentrenar',{method:'POST'}); const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||'Error');
+    await cargarConfig();
+    $('estadoModelo').textContent=`Listo: ${d.pares} pares · ${d.top1}/${d.presentes} en 1.º lugar · ${d.falsas_alarmas} falsas alarmas`;
+    toast('Modelo reentrenado correctamente','ok');
+  }catch(e){$('estadoModelo').textContent='Error: '+e.message; toast(e.message,'err');}
+  finally{$('btnReentrenar').disabled=false;}
+};
+
+/* ---------- tablas ---------- */
+function tabla(datos,headers,destino){
+  let h='<thead><tr>'+headers.map(x=>`<th>${esc(x)}</th>`).join('')+'</tr></thead><tbody>';
+  h+=datos.map(f=>'<tr>'+f.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('');
+  $(destino).innerHTML=h+'</tbody>';
+}
+
+/* ---------- inicio ---------- */
+async function cargarInicio(){
+  try{
+    const d=await (await fetch('/api/catalogo')).json();
+    const n=d.perdidos.length;
+    $('resumenInicio').textContent=n?`${n} mascota${n>1?'s':''} que sus familias están buscando`:'';
+    const cartel=x=>afiche(x,{nombre:x.nombre,datos:[`Perdido en ${x.comuna}`,`Desde ${x.fecha}`]});
+    $('grillaInicio').innerHTML=n?d.perdidos.map(cartel).join('')
+      :'<div class="vacio">Todavía no hay mascotas publicadas. <button class="boton enlace" type="button" onclick="irA(\'perdida\')">Publica la tuya</button>.</div>';
+    $('poste').innerHTML=d.perdidos.slice(0,3).map(cartel).join('');
+  }catch(e){toast('No se pudo cargar el catálogo','err');}
+}
+
+/* ---------- buscar ---------- */
+function medidor(puntaje,alto){
+  const u=Number($('umbral').value);
+  return `<span class="medidor${alto?' alto':''}" role="img" aria-label="Parecido ${pct(puntaje)} de 100">
+    <span class="medidor-relleno" style="width:${Math.min(100,pct(puntaje))}%"></span>
+    <span class="medidor-umbral" style="left:${Math.min(100,pct(u))}%" title="Parecido mínimo"></span></span>`;
+}
+$('btnBuscar').onclick=async()=>{
+  if(!$('foto').files[0]){$('drop').classList.add('invalido');toast('Sube una foto del animal','err');return;}
+  $('spin').style.display='inline-block'; $('btnBuscar').disabled=true;
+  try{
+    const f=new FormData(); for(const archivo of $('foto').files) f.append('foto',archivo);
+    f.append('especie',$('especie').value); f.append('umbral',$('umbral').value);
+    f.append('senia',$('senia').value); f.append('comuna',$('comuna').value);
+    f.append('fecha',$('fecha').value); f.append('sin_fondo',$('sinFondo').checked);
+    f.append('recortes',recortesDe('foto'));
+    const r=await fetch('/api/buscar',{method:'POST',body:f});
+    if(!r.ok) throw new Error((await r.json()).detail||'Error en la búsqueda');
+    const d=await r.json(); sesion=d.sesion; elegido=null;
+    const tarjetas=[...d.galeria.map(c=>({...c,baja:false})),
+                    ...(d.sugerencias||[]).map(c=>({...c,baja:true}))];
+    $('estadoBuscar').className='estado '+(d.galeria.length?'ok':'warn');
+    $('estadoBuscar').textContent=d.estado;
+    $('visual').src=d.visual; $('resultadoBuscar').classList.remove('oculto');
+    pasos(2);
+    $('galeria').innerHTML=tarjetas.length ? tarjetas.map((c,i)=>`
+      <button class="candidato${c.baja?' baja':''}" type="button" data-id="${esc(c.id)}" data-i="${i}">
+        <span class="candidato-foto"><img src="${esc(c.foto)}" alt="Foto de ${esc(c.nombre)}"></span>
+        <span class="candidato-info">
+          <span class="candidato-cabeza"><span class="candidato-nombre">${esc(c.nombre)}</span>
+            <span class="insignia ${c.baja?'bajo':'alto'}">${c.baja?'Baja confianza':'Parecido alto'}</span></span>
+          <span class="tenue">Perdido en ${esc(c.comuna)}${c.raza&&c.raza!=='—'?` · Raza estimada: ${esc(c.raza)}`:''}</span>
+          ${medidor(c.puntaje,!c.baja)}
+          <span class="medidor-texto">${cfg.modelo?'Probabilidad':'Parecido'} ${c.puntaje.toFixed(3)}</span>
+          <span class="candidato-cta">Es esta: avisar a la familia</span>
+        </span></button>`).join('')
+      : '<div class="vacio">No hay candidatas sobre el umbral. Prueba bajarlo o publica el avistamiento.</div>';
+    document.querySelectorAll('#galeria .candidato').forEach(el=>el.onclick=()=>{
+      document.querySelectorAll('#galeria .candidato').forEach(x=>x.classList.remove('sel'));
+      el.classList.add('sel'); elegido=el.dataset.id;
+      const c=tarjetas[Number(el.dataset.i)];
+      // La comuna/fecha del avistamiento son las de la búsqueda, no las de la
+      // mascota perdida: no se copian los datos de la publicación.
+      if(!$('comunaAv').value.trim()) $('comunaAv').value=$('comuna').value;
+      if(!$('fechaAv').value.trim()) $('fechaAv').value=$('fecha').value;
+      $('detalle').classList.remove('oculto');
+      $('alertaBaja').classList.toggle('oculto',!c.baja);
+      pasos(3);
+      $('detalle').scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+    tabla(d.desglose,['Mascota','Puntaje','Visual','Color','Paleta','Textura','Forma','Marcas','Silueta','Patrón','Claras','Raza','Seña','F. seña','F. contexto','Sobre umbral'],'tablaDesglose');
+    $('detalle').classList.add('oculto'); $('msgRegistro').textContent='';
+    $('comunaAv').value=$('comuna').value; $('fechaAv').value=$('fecha').value;
+    $('lugarAv').value='';
+    $('estadoBuscar').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){$('estadoBuscar').className='estado err';$('estadoBuscar').textContent='Error: '+e.message;toast(e.message,'err');}
+  finally{$('spin').style.display='none';$('btnBuscar').disabled=false;}
+};
+$('btnRegistrar').onclick=async()=>{
+  if(!elegido){toast('Elige una candidata primero','err');return;}
+  const ok=campo('comunaAv',$('comunaAv').value)&&campo('lugarAv',$('lugarAv').value)&&campo('fechaAv',$('fechaAv').value);
+  if(!ok){toast('Completa comuna, lugar y fecha','err');return;}
+  $('btnRegistrar').disabled=true;
+  try{
+    const r=await fetch('/api/registrar',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({sesion,publicacion_id:elegido,comuna:$('comunaAv').value,
+        lugar:$('lugarAv').value,fecha:$('fechaAv').value,senia:$('senia').value})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.detail||'Error');
+    $('msgRegistro').textContent=d.mensaje; toast('Avistamiento registrado','ok');
+    pasos(3,true);
+  }catch(e){toast(e.message,'err');}
+  finally{$('btnRegistrar').disabled=false;}
+};
+
+/* ---------- publicar perdida ---------- */
+$('btnPublicar').onclick=async()=>{
+  const valid = campo('nombreP',$('nombreP').value.trim())
+    && campo('comunaP',$('comunaP').value.trim())
+    && campo('fechaP',$('fechaP').value.trim())
+    && campo('lugarP',$('lugarP').value.trim());
+  if(!$('fotoP').files[0]){ $('dropP').classList.add('invalido'); toast('Sube una foto de tu mascota','err'); return; }
+  if(!valid){toast('Revisa los campos marcados en rojo','err');return;}
+  $('spinP').style.display='inline-block'; $('btnPublicar').disabled=true;
+  try{
+    const f=new FormData(); for(const archivo of $('fotoP').files) f.append('foto',archivo);
+    [['especieP','especie'],['nombreP','nombre'],['seniaP','senia'],['comunaP','comuna'],
+     ['fechaP','fecha'],['lugarP','lugar'],['contactoP','contacto']].forEach(([id,k])=>f.append(k,$(id).value));
+    f.append('sin_fondo',$('sinFondoP').checked); f.append('recortes',recortesDe('fotoP'));
+    const r=await fetch('/api/publicar_perdida',{method:'POST',body:f}); const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||'Error al publicar');
+    $('estadoPublicar').className='estado ok'; $('estadoPublicar').textContent=d.estado;
+    const p=d.publicacion;
+    $('resultadoPublicar').innerHTML=`
+      <div class="panel confirmacion">
+        <div>
+          <span class="sello">✓ Publicación confirmada</span>
+          <h2 style="margin:14px 0 8px">${esc(p.nombre)} ya está en el radar</h2>
+          <p class="tenue">Código de publicación: <span class="codigo">${esc(d.identificador)}</span></p>
+          <ul>
+            <li><strong>Especie:</strong> ${esc(p.especie)}</li>
+            <li><strong>Se perdió:</strong> ${esc(p.comuna)} · ${esc(p.lugar)}</li>
+            <li><strong>Fecha:</strong> ${esc(p.fecha)}</li>
+            ${p.senia?`<li><strong>Seña:</strong> ${esc(p.senia)}</li>`:''}
+            <li>Cuando alguien registre un avistamiento parecido, aparecerá en el catálogo.</li>
+          </ul>
+        </div>
+        <div><figure class="marco"><img src="${esc(d.visual)}" alt="Análisis de la foto"></figure>${d.coincidencias?`<p class="tenue" style="margin-top:8px"><strong>${d.coincidencias}</strong> avistamiento(s) parecido(s) ya registrado(s).</p>`:''}</div>
+      </div>`;
+    toast('Mascota publicada correctamente','ok');
+    $('resultadoPublicar').scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){$('estadoPublicar').className='estado err';$('estadoPublicar').textContent='Error: '+e.message;toast(e.message,'err');}
+  finally{$('spinP').style.display='none';$('btnPublicar').disabled=false;}
+};
+
+/* ---------- catálogo ---------- */
+async function cargarCatalogo(){
+  const p=new URLSearchParams({q:$('filtroQ').value,especie:$('filtroEspecie').value,
+                               comuna:$('filtroComuna').value});
+  const d=await (await fetch('/api/catalogo?'+p)).json();
+  $('resumenCatalogo').textContent=d.resumen;
+  $('catPerdidos').innerHTML=d.perdidos.length?d.perdidos.map(x=>afiche(x,{nombre:x.nombre,
+      datos:[`Perdido en ${x.comuna}`,`Desde ${x.fecha}`],borrar:true})).join('')
+    :'<div class="vacio">Aún no hay mascotas registradas.</div>';
+  $('catVistos').innerHTML=d.vistos.length?d.vistos.map(x=>afiche(x,{titulo:'Animal visto',visto:true,
+      nombre:x.comuna,datos:[x.fecha],borrar:true})).join('')
+    :'<div class="vacio">Todavía no hay avistamientos.</div>';
+  document.querySelectorAll('#catPerdidos .borrar, #catVistos .borrar').forEach(b=>
+    b.onclick=()=>confirmarBorrar(b.dataset.id,b.dataset.nombre));
+  tabla(d.vinculados,['Mascota','Comuna','Lugar','Fecha','Seña','Parecido','Estado'],'tablaAv');
+}
+$('btnCatalogo').onclick=()=>{cargarCatalogo();cargarDuplicados();cargarMetricas();};
+['filtroQ','filtroEspecie','filtroComuna'].forEach(id=>$(id).addEventListener('input',cargarCatalogo));
+
+async function cargarMetricas(){
+  const m=await (await fetch('/api/metricas')).json();
+  const tar=(valor,etiqueta,detalle)=>`<div class="metrica"><span>${esc(etiqueta)}</span><strong>${esc(valor)}</strong><small>${esc(detalle||'')}</small></div>`;
+  const tc=m.test_card||{};
+  $('panelMetricas').innerHTML=
+    tar((tc['Correcto en 1.er lugar']||{}).modelo||'—','1.er lugar','modelo entrenado')+
+    tar((tc['Correcto entre los 3 primeros y aceptado']||{}).modelo||'—','Aceptados','sobre umbral')+
+    tar((tc['Falsas alarmas']||{}).modelo||'—','Falsas alarmas','animales ausentes')+
+    tar(m.raza&&m.raza.exactitud?Math.round(m.raza.exactitud*100)+'%':'—','Precisión raza',
+        (m.raza&&m.raza.clases?m.raza.clases+' razas':'CNN local'));
+}
+
+/* ---------- duplicados y borrado ---------- */
+async function cargarDuplicados(){
+  const grupos=await (await fetch('/api/duplicados')).json();
+  $('panelDuplicados').classList.toggle('oculto',grupos.length===0);
+  if(!grupos.length)return;
+  $('dupResumen').textContent=`${grupos.length} grupo(s) · ${grupos.reduce((n,g)=>n+g.length,0)} publicaciones`;
+  $('listaDuplicados').innerHTML=grupos.map((g,i)=>`
+    <div class="dup-grupo"><strong>Grupo ${i+1} · ${esc(g.map(x=>x.nombre).join(', '))}</strong>
+      <div class="dup-items">${g.map(x=>`
+        <div class="dup-item"><img src="${esc(x.foto)}" alt="Foto de ${esc(x.nombre)}"><div class="info">${esc(x.nombre)}<br>${esc(x.especie)} · ${esc(x.tipo)}<br><span class="mini">${esc(x.creado)}</span>
+          <button class="borrar" type="button" data-id="${esc(x.id)}" data-nombre="${esc(x.nombre)}">Eliminar</button></div></div>`).join('')}
+      </div></div>`).join('');
+  $('listaDuplicados').querySelectorAll('.borrar').forEach(b=>
+    b.onclick=()=>confirmarBorrar(b.dataset.id,b.dataset.nombre));
+}
+let pendienteBorrar=null;
+function confirmarBorrar(id,nombre){
+  pendienteBorrar=id;
+  $('modalMsg').textContent=`Se eliminará la publicación de «${nombre}» y sus avistamientos vinculados. La foto se borrará si no la usa otra publicación.`;
+  $('modal').classList.remove('oculto');
+}
+$('modalCancel').onclick=()=>{$('modal').classList.add('oculto');pendienteBorrar=null;};
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modalCancel').onclick();};
+$('modalOk').onclick=async()=>{
+  if(!pendienteBorrar)return;
+  const id=pendienteBorrar; $('modalOk').disabled=true;
+  try{
+    const r=await fetch('/api/publicacion/'+id,{method:'DELETE'}); const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||'No se pudo eliminar');
+    toast(d.mensaje,'ok'); $('modal').classList.add('oculto');
+    await cargarCatalogo(); await cargarDuplicados();
+  }catch(e){toast(e.message,'err');}
+  finally{$('modalOk').disabled=false;pendienteBorrar=null;}
+};
+
+irA('inicio');
+cargarMetricas();
+</script>
+</body>
+</html>

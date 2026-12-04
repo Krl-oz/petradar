@@ -1,0 +1,15 @@
+{
+  "pesos": {
+    "color": 0.2,
+    "paleta": 0.0,
+    "textura": 0.0,
+    "forma": 0.0,
+    "marcas": 0.2,
+    "silueta": 0.1,
+    "patron": 0.4,
+    "claras": 0.1
+  },
+  "umbral": 0.56,
+  "delta": 0.027,
+  "piso": 0.5040000000000001
+}

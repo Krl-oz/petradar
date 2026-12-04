@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Logs de ejecución de la app
+*.log
+
+# Scripts de diagnóstico personales (rutas locales, no forman parte del proyecto)
+_*.py
+
+# Borrador del informe (lo lleva otra integrante del equipo)
+README_INFORME.md
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini

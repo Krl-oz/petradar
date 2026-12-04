@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PetRadar: mascotas perdidas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <header class="barra">
+    <a class="marca" href="#inicio" aria-label="PetRadar, inicio">
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true">
+        <circle cx="17" cy="17" r="15" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        <circle cx="17" cy="17" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".55"/>
+        <path d="M17 17 L28.5 9.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+        <circle cx="23.4" cy="12.8" r="3" fill="var(--senal)"/>
+      </svg>
+      PetRadar
+    </a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#vi" data-ruta="vi">Vi un animal</a>
+      <a href="#perdi" data-ruta="perdi">Perdí a mi mascota</a>
+    </nav>
+  </header>
+
+  <main id="contenido">
+    <!-- INICIO -->
+    <section class="vista" data-vista="inicio">
+      <div class="portada">
+        <div class="portada-texto">
+          <h1>¿Viste un perro o gato que parece perdido?</h1>
+          <p class="bajada">Sube su foto. La comparamos con las mascotas que sus familias están buscando
+            y, si alguna se parece, dejas el lugar y la hora donde lo viste.</p>
+          <div class="acciones">
+            <a class="boton primario grande" href="#vi">Subir foto de un animal</a>
+            <a class="boton secundario grande" href="#perdi">Publicar mi mascota perdida</a>
+          </div>
+        </div>
+        <div class="poste" id="poste" aria-hidden="true"></div>
+      </div>
+
+      <div class="seccion">
+        <div class="seccion-cabeza">
+          <h2>Se buscan</h2>
+          <p id="resumen-catalogo" class="tenue"></p>
+        </div>
+        <div class="grilla-afiches" id="grilla-perdidos"></div>
+      </div>
+    </section>
+
+    <!-- VI UN ANIMAL -->
+    <section class="vista" data-vista="vi" hidden>
+      <div class="encabezado-flujo">
+        <h1>Vi un animal en la calle</h1>
+        <ol class="pasos" id="pasos-vi">
+          <li class="activo">Foto</li>
+          <li>Coincidencias</li>
+          <li>Dónde lo viste</li>
+        </ol>
+      </div>
+
+      <div class="panel paso-foto" id="vi-paso1">
+        <div class="zona-foto">
+          <label class="soltar" id="soltar-vi" tabindex="0">
+            <input type="file" accept="image/*" id="archivo-vi" hidden>
+            <span class="soltar-vacio">
+              <strong>Elige o arrastra una foto</strong>
+              <span class="tenue">JPG, PNG o WEBP. Funciona mejor con un solo animal y buena luz.</span>
+            </span>
+            <img id="vista-vi" alt="Foto seleccionada" hidden>
+          </label>
+          <div class="fila-botones" id="herramientas-vi" hidden>
+            <button class="boton secundario" id="recortar-vi" type="button">Marcar al animal</button>
+            <button class="boton enlace" id="cambiar-vi" type="button">Cambiar foto</button>
+          </div>
+          <p class="aviso-recorte" id="aviso-recorte-vi" hidden>Recorte aplicado: se analizará solo la zona marcada.</p>
+        </div>
+        <div class="zona-opciones">
+          <fieldset class="selector">
+            <legend>Es un</legend>
+            <label><input type="radio" name="especie-vi" value="perro" checked><span>Perro</span></label>
+            <label><input type="radio" name="especie-vi" value="gato"><span>Gato</span></label>
+          </fieldset>
+          <button class="boton primario grande ancho" id="buscar-vi" type="button" disabled>Buscar coincidencias</button>
+          <p class="nota">Si hay otros animales, personas o autos en la foto, usa <em>Marcar al animal</em>:
+            el algoritmo analiza solo lo que encierres y el resultado mejora.</p>
+        </div>
+      </div>
+
+      <div id="vi-paso2" hidden>
+        <div class="resultado-cabeza">
+          <p class="estado" id="estado-vi" role="status"></p>
+          <button class="boton enlace" type="button" id="nueva-busqueda">Buscar con otra foto</button>
+        </div>
+        <div class="resultado">
+          <aside class="panel analisis">
+            <h2>Tu foto</h2>
+            <figure class="marco"><img id="analisis-img" alt="Tu foto con el animal marcado por el algoritmo"></figure>
+            <p class="tenue pie">El contorno verde es lo que el algoritmo reconoció como el animal.</p>
+            <div class="paleta" id="analisis-paleta"></div>
+            <dl class="rasgos" id="analisis-rasgos"></dl>
+          </aside>
+          <div class="candidatos">
+            <h2>Mascotas perdidas más parecidas</h2>
+            <p class="tenue nota-escala" id="nota-escala">El parecido no es un porcentaje de certeza. Con otra foto del mismo animal suele
+              quedar entre 50 y 90, así que fíjate en cuál queda primero y compara las fotos.</p>
+            <div id="lista-candidatos" class="lista-candidatos"></div>
+            <button class="boton secundario ancho" id="ninguna" type="button">Ninguna es: publicar el avistamiento</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="vi-paso3" hidden>
+        <div class="panel comparacion" id="comparacion"></div>
+        <form class="panel formulario" id="form-avistamiento" novalidate>
+          <h2 id="titulo-form-av">¿Dónde y cuándo lo viste?</h2>
+          <div class="campos">
+            <label>Comuna<input name="comuna" required placeholder="Ñuñoa" autocomplete="address-level2"></label>
+            <label>Fecha y hora<input name="fecha" type="datetime-local" required></label>
+            <label class="completo">Lugar o referencia<input name="lugar" required placeholder="Plaza Ñuñoa, esquina Irarrázaval"></label>
+            <label class="completo" id="campo-contacto-av" hidden>Tu contacto (opcional)<input name="contacto" placeholder="Para la demo, usa uno ficticio"></label>
+          </div>
+          <p class="error" id="error-av" role="alert" hidden></p>
+          <div class="fila-botones">
+            <button class="boton primario" type="submit" id="enviar-av">Registrar avistamiento</button>
+            <button class="boton enlace" type="button" id="volver-candidatos">Volver a las coincidencias</button>
+          </div>
+        </form>
+        <div class="panel confirmacion" id="confirmacion-av" hidden></div>
+      </div>
+    </section>
+
+    <!-- PERDÍ A MI MASCOTA -->
+    <section class="vista" data-vista="perdi" hidden>
+      <div class="encabezado-flujo">
+        <h1>Publicar mi mascota perdida</h1>
+        <p class="bajada">Sube de 1 a 4 fotos distintas: de frente, de lado, en otro lugar. Con más fotos es más fácil reconocerla.</p>
+      </div>
+      <form class="panel formulario perdida" id="form-perdida" novalidate>
+        <div class="fotos-perdida" id="fotos-perdida"></div>
+        <input type="file" accept="image/*" id="archivo-perdi" multiple hidden>
+        <div class="campos">
+          <fieldset class="selector completo">
+            <legend>Es un</legend>
+            <label><input type="radio" name="especie" value="perro" checked><span>Perro</span></label>
+            <label><input type="radio" name="especie" value="gato"><span>Gato</span></label>
+          </fieldset>
+          <label>Nombre<input name="nombre" placeholder="Luna"></label>
+          <label>Comuna donde se perdió<input name="comuna" required placeholder="Maipú"></label>
+          <label>Fecha y hora<input name="fecha" type="datetime-local" required></label>
+          <label>Contacto<input name="contacto" placeholder="Para la demo, usa uno ficticio"></label>
+          <label class="completo">Lugar o referencia<input name="lugar" required placeholder="Templo Votivo, entrada por Av. Pajaritos"></label>
+        </div>
+        <p class="error" id="error-perdida" role="alert" hidden></p>
+        <button class="boton primario grande" type="submit" id="enviar-perdida">Publicar mascota perdida</button>
+      </form>
+      <div id="resultado-perdida" hidden></div>
+    </section>
+
+    <!-- FICHA -->
+    <section class="vista" data-vista="ficha" hidden>
+      <div id="ficha"></div>
+    </section>
+  </main>
+
+  <footer class="pie-pagina">
+    <p>PetRadar, proyecto del Samsung Innovation Campus Chile 2026. El parecido es una pista: la familia confirma si es su mascota.</p>
+  </footer>
+
+  <!-- Recortador -->
+  <dialog class="recortador" id="recortador" aria-labelledby="titulo-recorte">
+    <h2 id="titulo-recorte">Marca al animal</h2>
+    <p class="tenue">Arrastra sobre la foto para encerrar solo al animal.</p>
+    <div class="lienzo-recorte"><canvas id="lienzo"></canvas></div>
+    <div class="fila-botones">
+      <button class="boton primario" type="button" id="usar-recorte">Usar este recorte</button>
+      <button class="boton secundario" type="button" id="sin-recorte">Usar la foto completa</button>
+      <button class="boton enlace" type="button" id="cancelar-recorte">Cancelar</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

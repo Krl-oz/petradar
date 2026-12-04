@@ -1,0 +1,16 @@
+gradio==5.49.1
+opencv-python-headless>=4.9,<5
+scikit-image>=0.22
+scikit-learn>=1.4
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart>=0.0.9
+# Recomendado: CNN local (huella de identidad = 9.º descriptor del modelo, y raza informativa).
+# Sin PyTorch la app funciona igual con los 8 descriptores clásicos.
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+numpy>=1.26
+Pillow>=10,<12
+pytest>=8
+# Para reentrenar el clasificador de razas (lee los parquet de datos/razas/stanford/)
+pandas>=2
+pyarrow>=14
