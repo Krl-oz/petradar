@@ -14,7 +14,7 @@ pinned: false
 Identificación de mascotas extraviadas mediante **extracción visual de características**.
 Proyecto Capstone · Samsung Innovation Campus Chile 2026 · Inteligencia Artificial.
 
-Equipo: Felipe Paimilla, Bastian Vega, Abraham Zapata.
+Equipo: Felipe Paimilla, Bastian Vega, Abraham Zapata, Carlos Concha, Debora Caceres, Carolina Pino.
 
 ## El problema
 
